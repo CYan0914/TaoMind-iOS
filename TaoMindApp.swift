@@ -102,32 +102,62 @@ struct TaoMindApp: App {
     }
 
     private func loadDailyVerse() async {
+        let svc = PersonalizedDailyVerseService()
+        let language = appState.language.rawValue
+
+        // 1) 今日个性化已有缓存 → 首屏立刻显示。零网络、零 LLM，今天不会再变。
+        //
+        // 这是「每次打开都跳」的根修：以前无论有没有缓存，都无条件先把 base
+        // 写进 dailyVerse，几秒后再覆盖成个性化 → 先金刚经、后道德经。
+        // 这里不看 isEligible()：缓存 key 带 userId，登出读不到他人缓存；
+        // 能命中就说明今天早些时候已经生成过，直接显示最稳（冷启动时登录态
+        // 可能还没恢复，用它当闸会把缓存跳过去、反而退回 base）。
+        if let cached = svc.cachedForToday(language: language) {
+            await MainActor.run {
+                appState.dailyVerse = cached
+                appState.personalizedVerse = cached
+                appState.personalizedVerseFailedToday = false
+                dailyVerse = cached
+                publishWidgetState()
+            }
+            // 后台补一份 base 供切语言 / 失败回退，不影响已显示的缓存。
+            _ = await fetchBaseVerse()
+            return
+        }
+
+        // 2) 今天还没有个性化缓存（当天第一次，或非 Pro/trial）→ 显示后端 base。
+        let base = await fetchBaseVerse()
+        await MainActor.run {
+            let v = base ?? VerseFallback.dailyVerse(isEnglish: appState.language == .english)
+            appState.dailyVerse = v
+            dailyVerse = v
+            publishWidgetState()
+        }
+        // 3) eligible 时生成个性化，并锁死成 base 同一章 —— 不会再跨书/跨章跳。
+        await loadPersonalizedVerse(recentReflections: nil, seedLock: base)
+    }
+
+    /// 拉后端当日固定经文，写进 `appState.baseVerse`（只存不显示），并返回。
+    /// 非法来源（庄子等）一律换成本地兜底。
+    private func fetchBaseVerse() async -> DailyVerse? {
         do {
             let client = APIClient(baseURL: apiBaseURL)
-            let verse = try await client.getDailyVerse()
-            await MainActor.run {
-                // base verse 双语齐全，存一份供切语言补槽失败时回退
-                appState.baseVerse = verse
-                appState.dailyVerse = verse
-                dailyVerse = verse
-                publishWidgetState()
+            let fetched = try await client.getDailyVerse()
+            let verse: DailyVerse = await MainActor.run {
+                VerseFallback.isAllowedSource(fetched.source)
+                    ? fetched
+                    : VerseFallback.dailyVerse(isEnglish: appState.language == .english)
             }
+            await MainActor.run { appState.baseVerse = verse }
+            return verse
         } catch {
             // 离线兜底：按当前界面语言组装（中英两槽都填）。
-            // 老写法把英文 fallback 塞进 `verse_text`（中文槽），中文界面
-            // 断网时必然显示英文经文。
-            await MainActor.run {
-                let fallback = VerseFallback.dailyVerse(isEnglish: appState.language == .english)
-                appState.baseVerse = fallback
-                appState.dailyVerse = fallback
-                dailyVerse = fallback
-                publishWidgetState()
+            let fallback: DailyVerse = await MainActor.run {
+                VerseFallback.dailyVerse(isEnglish: appState.language == .english)
             }
+            await MainActor.run { appState.baseVerse = fallback }
+            return fallback
         }
-        // build 50: Step B — 若已登录且 (Pro 或 Day 1-3 free trial),
-        // 后台并发拉个性化 verse,成功则覆盖 dailyVerse + 写 personalizedVerse。
-        // 失败静默降级,留 fixed verse。
-        await loadPersonalizedVerse(recentReflections: nil)
     }
 
     /// build 50: 个性化 verse 拉取。1.8.1 起是**幂等**的:目标语言槽已有内容
@@ -136,7 +166,7 @@ struct TaoMindApp: App {
     /// - 目标语言槽已有 → 本地返回
     /// - 目标语言槽为空 → 补一次 LLM,用另一槽锁死章节
     /// - 失败 → personalizedVerseFailedToday = true(PracticeView 据此显 upgrade banner)
-    private func loadPersonalizedVerse(recentReflections: [String]?) async {
+    private func loadPersonalizedVerse(recentReflections: [String]?, seedLock: DailyVerse? = nil) async {
         let svc = PersonalizedDailyVerseService()
         guard svc.isEligible() else {
             // 之前是裸 return。但个性化 verse 是按语言分槽的：英文模式生成的
@@ -158,9 +188,18 @@ struct TaoMindApp: App {
                 mood: mood,
                 recentReflections: recentReflections ?? [],
                 userIntent: appState.userIntent,
-                language: language
+                language: language,
+                seedLock: seedLock
             )
             await MainActor.run {
+                // LLM 偶尔会无视 prompt 自选别的书；非道德经/金刚经一律丢弃，
+                // 保留已经在显示的（已校验过的）base verse。
+                guard VerseFallback.isAllowedSource(personalized.source) else {
+                    appState.personalizedVerseFailedToday = true
+                    appState.restoreBaseVerseIfNeeded()
+                    dailyVerse = appState.dailyVerse
+                    return
+                }
                 appState.dailyVerse = personalized
                 dailyVerse = personalized
                 appState.personalizedVerse = personalized

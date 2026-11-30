@@ -214,6 +214,36 @@ struct PersonalizedDailyVerseService {
         /// 目标语言下的章名无从得知,所以这里存的是另一槽的章名(可能是中文)。
         let chapter: String
         let referenceText: String
+        /// 非 nil 时直接用它当 passage，不再采用模型输出。
+        ///
+        /// 仅「当天第一次生成」的 seedLock 会设：passage 就是首屏 base 那句原文，
+        /// 保证个性化回来后经文一字不差，用户看不到任何跳转。切语言补槽不设它
+        /// （那一槽要的是目标语言原文，不能被另一语言抄过去）。
+        var forcedPassage: String? = nil
+    }
+
+    /// 当天第一次生成、实体里另一槽还空着时，用后端下发的固定经文（base）当锁。
+    ///
+    /// 为什么需要：冷启动先显示 `/daily-verse` 的 base（今天可能是金刚经某品），
+    /// 几秒后个性化经文生成完再覆盖。若不锁章，LLM 可能选道德经另一章 →
+    /// 用户看到「一开始金刚经、过后跳成道德经」。锁住 base 的 source + chapter
+    /// 后，两次显示必然同一章，跳转消失。
+    private func lock(from verse: DailyVerse, isEnglish: Bool) -> VerseLock? {
+        let chapter = (isEnglish
+            ? ((verse.chapter_en?.isEmpty == false) ? verse.chapter_en! : verse.chapter)
+            : verse.chapter)
+            .trimmingCharacters(in: .whitespacesAndNewlines)
+        let text = (isEnglish
+            ? ((verse.verse_text_en?.isEmpty == false) ? verse.verse_text_en! : verse.verse_text)
+            : verse.verse_text)
+            .trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !chapter.isEmpty || !text.isEmpty else { return nil }
+        return VerseLock(
+            source: verse.source,
+            chapter: chapter,
+            referenceText: String(text.prefix(200)),
+            forcedPassage: text.isEmpty ? nil : text
+        )
     }
 
     /// 从"另一个槽"取锁。另一个槽为空 → nil,回到自由选章(当天第一次生成)。
@@ -258,7 +288,8 @@ struct PersonalizedDailyVerseService {
         mood: Mood?,
         recentReflections: [String],
         userIntent: String?,
-        language: String
+        language: String,
+        seedLock: DailyVerse? = nil
     ) async throws -> DailyVerse {
         let targetIsEnglish = language != "zh"
 
@@ -280,7 +311,10 @@ struct PersonalizedDailyVerseService {
 
         // 3) 目标槽为空 / 内容不是目标语言 → 补一次,
         //    用另一槽锁死 source + chapter,强制同一章。
+        //    另一槽也空（当天第一次）时退回 seedLock = 首屏 base 那一章,
+        //    否则冷启动会先显示 base、再被换成本不同的书。
         let lock = reference(from: env, targetIsEnglish: targetIsEnglish)
+            ?? seedLock.flatMap { self.lock(from: $0, isEnglish: targetIsEnglish) }
         let fresh = try await callLLM(
             mood: mood,
             recentReflections: recentReflections,
@@ -377,11 +411,12 @@ struct PersonalizedDailyVerseService {
         if let v = parseMarkdownFence(in: resp.passage, language: language, lock: lock) { return v }
         // 3) WisdomResponse 直读:passage 当 verse_text,reflection 当 reflection。
         //    ⚠️ 这层拿不到章名 —— 若手上有锁,宁可用锁也不要让卡片退化成无章可显。
-        if !resp.passage.isEmpty {
+        if !resp.passage.isEmpty || lock?.forcedPassage != nil {
             return bilingual(
                 source: lock?.source ?? "Tao Te Ching",
                 chapter: lock?.chapter ?? "",
-                text: stripMarkdown(stripEmoji(resp.passage)),
+                text: lock?.forcedPassage.map { cleanText($0, max: 200) }
+                    ?? stripMarkdown(stripEmoji(resp.passage)),
                 reflection: stripMarkdown(stripEmoji(resp.reflection)),
                 language: language
             )
@@ -458,7 +493,9 @@ struct PersonalizedDailyVerseService {
         let source = lock?.source
             ?? ((parsed.source?.isEmpty == false) ? parsed.source! : "Tao Te Ching")
         let chapter = lock?.chapter ?? (parsed.chapter ?? "")
-        let passage = cleanText(fallbackPassage, max: 200)
+        // seedLock 场景直接用 base 原文，模型换没换句都不影响首屏那张卡。
+        let passage = lock?.forcedPassage.map { cleanText($0, max: 200) }
+            ?? cleanText(fallbackPassage, max: 200)
         let reflection = cleanText(parsed.reflection ?? "", max: 200)
         return bilingual(
             source: source,

@@ -72,6 +72,15 @@ struct VerseFallback {
         ),
     ]
 
+    /// 今日经文只允许「道德经 / 金刚经」两本。
+    /// 后端 /daily-verse 旧逻辑会轮转出庄子/列子/太上感应篇等，客户端再兜一层：
+    /// 非这两本的直接换成下方 fallback，保证冷启动第一屏不会是别的书。
+    static func isAllowedSource(_ source: String) -> Bool {
+        let s = source.trimmingCharacters(in: .whitespacesAndNewlines)
+        return s == "Tao Te Ching" || s == "Diamond Sutra"
+            || s == "道德经" || s == "金刚经"
+    }
+
     static func entryForToday() -> Entry {
         let day = Calendar.current.component(.day, from: Date())
         let idx = (day - 1) % entries.count
