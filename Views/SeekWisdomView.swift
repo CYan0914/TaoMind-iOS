@@ -93,6 +93,11 @@ struct SeekWisdomView: View {
                         // 修"Career" chip 被切边缘。
                         .padding(.trailing, 16)
                     }
+
+                    Text(AppState.tr("ob_intent_\(selectedScenario.apiValue)"))
+                        .font(.footnote)
+                        .foregroundStyle(DS.ink.opacity(0.6))
+                        .animation(.easeInOut(duration: 0.2), value: selectedScenario)
                 }
 
                 // MARK: - Question Input
