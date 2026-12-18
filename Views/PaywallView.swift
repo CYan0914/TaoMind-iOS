@@ -413,6 +413,7 @@ private extension PaywallContext {
         case .styleTuning: return "paintbrush"
         case .personalizedDailyVerse: return "sparkles"
         case .seekResult: return "crown"
+        case .onboarding: return "checkmark.seal"
         }
     }
 }

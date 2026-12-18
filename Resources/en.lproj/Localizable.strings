@@ -94,6 +94,7 @@
 "pw_ctx_journal_export" = "Export your journal as text";
 "pw_ctx_style_tuning" = "Tune the sage's response style";
 "pw_ctx_seek_result" = "You just received a full reading — keep the practice going";
+"pw_ctx_onboarding" = "You took the first step today — make it a daily practice";
 
 /* ===== Quota exhausted (HTTP 429, shown instead of a network error) ===== */
 "quota_reached_title" = "Today's wisdom sessions are used up";

@@ -62,6 +62,7 @@ enum PaywallContext {
     case styleTuning        // 回复风格调节（Pro）
     case seekResult         // 求取智慧结果页（心流转化位）
     case personalizedDailyVerse  // build 50: 每日情绪定制经文 Day 4+ 升级 banner
+    case onboarding         // 首启引导：做完「今天的一件事」+ 第一张卡之后
 
     var headlineKey: String {
         switch self {
@@ -78,6 +79,7 @@ enum PaywallContext {
         case .styleTuning: return "pw_ctx_style_tuning"
         case .seekResult: return "pw_ctx_seek_result"
         case .personalizedDailyVerse: return "pw_ctx_personalized_daily_verse"
+        case .onboarding: return "pw_ctx_onboarding"
         }
     }
 
@@ -86,7 +88,7 @@ enum PaywallContext {
         switch self {
         case .generic:
             return nil
-        case .seekLimitToday, .seekResult, .personalizedDailyVerse:
+        case .seekLimitToday, .seekResult, .personalizedDailyVerse, .onboarding:
             return [.unlimitedSeek, .master, .library]
         case .libraryLocked, .jingjiangLocked:
             return [.library, .unlimitedSeek, .master]

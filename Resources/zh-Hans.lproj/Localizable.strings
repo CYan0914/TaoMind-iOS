@@ -226,6 +226,7 @@
 "pw_ctx_journal_export" = "把修行日志导出为文本";
 "pw_ctx_style_tuning" = "调节智者的回复风格";
 "pw_ctx_seek_result" = "你刚完成一次完整的求取——让修行继续下去";
+"pw_ctx_onboarding" = "你今天已经迈出第一步——让它成为每天的事";
 
 /* ===== 额度用尽提示（HTTP 429，与网络错误区分）===== */
 "quota_reached_title" = "今天的求取次数用完了";

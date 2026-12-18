@@ -226,6 +226,7 @@
 "pw_ctx_journal_export" = "把修行日誌匯出為文字";
 "pw_ctx_style_tuning" = "調節智者的回覆風格";
 "pw_ctx_seek_result" = "你剛完成一次完整的求取——讓修行繼續下去";
+"pw_ctx_onboarding" = "你今天已經邁出第一步——讓它成為每天的事";
 
 /* ===== 額度用盡提示（HTTP 429，與網路錯誤區分）===== */
 "quota_reached_title" = "今天的求取次數用完了";

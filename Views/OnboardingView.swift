@@ -420,7 +420,7 @@ struct OnboardingView: View {
 
     private var paywallPage: some View {
         PaywallView(
-            context: .seekResult,
+            context: .onboarding,
             onClose: {
                 // isPro 翻 true 也走这里（购买成功）→ 已付费就直接收尾；
                 // 手动关闭 → 先去第 6 屏把「明天的提醒」设好。
