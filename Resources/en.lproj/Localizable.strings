@@ -250,5 +250,36 @@
 "ob_preview_locked_followup" = "Ask a follow-up, and keep the thread";
 "ob_preview_free_note" = "Pro unlocks the full reading, the follow-up, and unlimited questions.";
 "pw_start_trial" = "Or try 7 days free first";
+
+/* ===== 2026-12-18 onboarding v3: 症状语言 / 今天的一件事 / 提醒承诺 / D1 延续 ===== */
+"ob_intent_sub" = "Pick the sentence that sounds most like your week.";
+"ob_intent_business_decision" = "Every path looks right, and none of them do.";
+"ob_intent_leadership" = "The team isn't moving, and the more I push, the worse it gets.";
+"ob_intent_career" = "The first thought every morning is wanting to call in sick.";
+"ob_intent_personal" = "Lying in bed for three hours, my mind is still in a meeting.";
+"ob_intent_conflict" = "I've explained it three times and they still don't believe me.";
+"ob_intent_cat_business_decision" = "Decisions";
+"ob_intent_cat_leadership" = "Leadership";
+"ob_intent_cat_career" = "Career";
+"ob_intent_cat_personal" = "Inner life";
+"ob_intent_cat_conflict" = "Relationships";
+"ob_preview_cta" = "Get today's one thing";
+"ob_onething_eyebrow" = "Today's one thing";
+"ob_onething_title" = "Don't carry the whole problem. Just do this today.";
+"ob_onething_sub" = "One concrete move drawn from your reading. Do it, then come back.";
+"ob_onething_reflect_placeholder" = "One line on how it went (optional)";
+"ob_onething_do" = "I did it";
+"ob_onething_default_reflection" = "Today I did the one thing: %@";
+"ob_onething_done_note" = "Day 1 logged. Your first commemorative card is unlocked.";
+"ob_reminder_eyebrow" = "One last thing";
+"ob_reminder_title" = "When should we hand you tomorrow's verse?";
+"ob_reminder_sub" = "At the time you choose, we'll send one line from the classics — with a follow-up on yesterday's one thing. Change or turn it off anytime.";
+"ob_reminder_morning_detail" = "Before the day starts — read one line first.";
+"ob_reminder_evening_detail" = "Before bed — close the day with one line.";
+"ob_reminder_enable" = "Turn on daily reminder";
+"ob_reminder_not_now" = "Not now";
+"notif_d1_title" = "☯ Yesterday's one thing";
+"notif_d1_subtitle" = "One small follow-up";
+"ob_pending_banner" = "Today's first step is done. Sign in to save your streak.";
 "The Passage" = "The Passage";
 "The Wisdom" = "The Wisdom";

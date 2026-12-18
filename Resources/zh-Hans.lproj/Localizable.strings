@@ -376,5 +376,36 @@
 "ob_preview_locked_followup" = "继续追问，把这条线聊完";
 "ob_preview_free_note" = "Pro 解锁完整解读、追问，以及不限次数的提问。";
 "pw_start_trial" = "或者先免费试 7 天";
+
+/* ===== 2026-12-18 onboarding v3: 症状语言 / 今天的一件事 / 提醒承诺 / D1 延续 ===== */
+"ob_intent_sub" = "选一句最像你这阵子状态的话。";
+"ob_intent_business_decision" = "每条路看起来都对，也都不对。";
+"ob_intent_leadership" = "团队带不动，我越使劲反而越散。";
+"ob_intent_career" = "每天早上醒来第一件事，是想请假。";
+"ob_intent_personal" = "躺下三小时，脑子还在开会。";
+"ob_intent_conflict" = "解释了三遍，对方还是不信。";
+"ob_intent_cat_business_decision" = "决策";
+"ob_intent_cat_leadership" = "带领";
+"ob_intent_cat_career" = "事业";
+"ob_intent_cat_personal" = "内心";
+"ob_intent_cat_conflict" = "关系";
+"ob_preview_cta" = "领取今天的一件事";
+"ob_onething_eyebrow" = "今天的一件事";
+"ob_onething_title" = "别扛着整个问题，今天只做这一件。";
+"ob_onething_sub" = "从刚才那一卦里落下来的一步。做了，再回来。";
+"ob_onething_reflect_placeholder" = "一句话记下做得怎么样（可留空）";
+"ob_onething_do" = "我做到了";
+"ob_onething_default_reflection" = "今天完成了这一件事：%@";
+"ob_onething_done_note" = "第一天已记下，你的第一张纪念卡已解锁。";
+"ob_reminder_eyebrow" = "最后一件事";
+"ob_reminder_title" = "明天什么时候，把经文送到你手上？";
+"ob_reminder_sub" = "在你选的时间，推送一句经文，接上昨天那件事的续篇。随时可改、可关。";
+"ob_reminder_morning_detail" = "一天开始前，先读一句。";
+"ob_reminder_evening_detail" = "睡前，用一句收住一天。";
+"ob_reminder_enable" = "开启每日提醒";
+"ob_reminder_not_now" = "暂时不用";
+"notif_d1_title" = "☯ 昨天那件事";
+"notif_d1_subtitle" = "今天也别忘了";
+"ob_pending_banner" = "今天的第一步已完成。登录后保存你的连续天数。";
 "The Passage" = "经文";
 "The Wisdom" = "老子怎么说";

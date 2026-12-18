@@ -1,23 +1,23 @@
 import SwiftUI
 
-// MARK: - Onboarding（首启 4 屏：价值预告 → 生活困惑 → 首次解读 → 付费墙）
+// MARK: - Onboarding（首启 6 屏：价值预告 → 生活困惑(症状语言) → 首次解读 → 今天的一件事 → 付费墙 → 提醒设置）
 //
-// 2026-11-24 改版：原来的第 3 屏「通知请求」删掉，换成「首次解读」，
-// 并把付费墙作为第 4 屏直接接在引导末尾。
+// 2026-12-18 改版（对齐 Starter Story 88 条 #24 / #51 / #75 / #86）：
+//   ① 引导里就交付完整「每日闭环」：读一句 → 做一件今天能做的事 → 记下 → 解锁第一张纪念卡，
+//      然后才看到付费墙。用户不再只是「看完介绍就走」。
+//   ② 第 2 屏从抽象分类（商业决策 / 领导力…）换成症状语言（「躺下三小时，脑子还在开会」），
+//      和网站 /library/problems 的文案同源，用户先认出自己。
+//   ③ 付费墙关闭后不是直接结束：立刻请用户选提醒时段并开通知权限（承诺装置），
+//      次早的推送内容接着「昨天那件事」（D1 延续）。
+//   ④ 引导里的第一次「做了」不强制登录：先记本地，当天登录后自动补成真实打卡。
 //
-// 为什么这么排：
-//   ① 旧流程走完引导直接进免费功能，付费墙只在撞额度时才出现（惩罚型时机）；
-//      新流程让用户先拿到一次真实解读，紧接着看到墙（趁热型时机）。
-//   ② 第 3 屏读的就是用户第 2 屏选的困惑，个性化从第一分钟成立。
-//   ③ 通知权限请求挪出首启 —— 首启要权限通过率极低，还打断「体验→付费」的热链路。
-//      权限改到用户第一次完成打卡后再要（PracticeView 打卡完成态负责）。
-//
-// 第 3 屏那次解读**不占用户每天 3 次免费额度**（2026-11-24 用户定）：
-//   APIClient 调用时**不传 authToken** → 服务端按匿名 IP 限额计，不落到用户头上。
-//   代价是同一 WiFi 下大量新用户可能撞 20 次/天的匿名上限，所以必须有本地兜底样本。
+// 付费墙仍是第 5 屏（tag 4）；第 6 屏（tag 5）是付费墙关闭后才出现的提醒设置。
+// 第 3 屏那次解读**不占用户每天 3 次免费额度**：APIClient 调用时不传 authToken。
+// 2026-11-24 用户定：通知权限不再在首启前 3 屏要，挪到「体验 → 付费」热链路之后。
 
 struct OnboardingView: View {
     @EnvironmentObject var appState: AppState
+    @EnvironmentObject var subscriptionManager: SubscriptionManager
     @Environment(\.dismiss) private var dismiss
 
     @State private var page = 0
@@ -28,6 +28,15 @@ struct OnboardingView: View {
     @State private var isLoadingPreview = false
     @State private var previewFailed = false
     @State private var previewRequested = false
+
+    // 第 4 屏：今天的一件事
+    @State private var oneThingReflection = ""
+    @State private var oneThingDone = false
+    @State private var unlockedCard: CommemorativeCard?
+
+    // 第 6 屏：提醒设置
+    @State private var selectedReminderWindow: ReminderWindow = .morning
+    @State private var isEnablingReminder = false
 
     private let ink = DS.ink
     private let paper = DS.paper
@@ -42,13 +51,15 @@ struct OnboardingView: View {
                     valuePage.tag(0)
                     intentPage.tag(1)
                     previewPage.tag(2)
-                    paywallPage.tag(3)
+                    oneThingPage.tag(3)
+                    paywallPage.tag(4)
+                    reminderPage.tag(5)
                 }
                 .tabViewStyle(.page(indexDisplayMode: .never))
                 .animation(.easeInOut(duration: 0.25), value: page)
 
-                // 付费墙整屏自带关闭键，不再叠引导的页码与按钮
-                if page < 3 {
+                // 付费墙 / 提醒页各自整屏自带按钮，不叠引导的页码与底部按钮
+                if page < 4 {
                     pageIndicator
                         .padding(.top, 8)
                         .padding(.bottom, 16)
@@ -60,7 +71,12 @@ struct OnboardingView: View {
             }
         }
         .preferredColorScheme(.light)
+        .onAppear {
+            selectedReminderWindow = NotificationService.reminderWindow
+            Analytics.onboardingStep(0)
+        }
         .onChange(of: page) { newPage in
+            Analytics.onboardingStep(newPage)
             // 进到第 3 屏才请求，避免首次启动就打一次没人看的 LLM
             if newPage == 2 { loadPreviewIfNeeded() }
         }
@@ -111,7 +127,7 @@ struct OnboardingView: View {
         .padding(.top, 48)
     }
 
-    // MARK: - Page 2: Personalization hook
+    // MARK: - Page 2: Personalization hook（症状语言，对齐网站 problems 页）
 
     private var intentPage: some View {
         VStack(spacing: 24) {
@@ -124,13 +140,12 @@ struct OnboardingView: View {
                 .multilineTextAlignment(.center)
                 .padding(.horizontal, 24)
 
-            Text(AppState.tr("Your choice shapes your first day's guidance."))
+            Text(AppState.tr("ob_intent_sub"))
                 .font(.subheadline)
                 .foregroundColor(muted)
                 .multilineTextAlignment(.center)
                 .padding(.horizontal, 24)
 
-            // 5 life-confusion options (same scenarios as Seek Wisdom)
             VStack(spacing: 12) {
                 ForEach(ScenarioType.allCases) { scenario in
                     intentRow(scenario)
@@ -162,16 +177,17 @@ struct OnboardingView: View {
                         .fixedSize(horizontal: false, vertical: true)
                 }
 
-                // 用户选的困惑（证明这是为他算的）
+                // 用户选的困惑（症状原话，证明这是为他算的）
                 if let intent = selectedIntent {
                     HStack(spacing: 10) {
                         Image(systemName: intent.icon)
                             .font(.subheadline)
                             .foregroundColor(DS.bronzeDeep)
-                        Text(AppState.tr(intent.rawValue))
+                        Text(Self.symptomLabel(for: intent))
                             .font(.subheadline)
                             .fontWeight(.semibold)
                             .foregroundColor(ink)
+                            .fixedSize(horizontal: false, vertical: true)
                         Spacer()
                     }
                     .padding(.horizontal, 14)
@@ -209,12 +225,10 @@ struct OnboardingView: View {
                     .padding(.vertical, 24)
                 }
 
-                // 锁住的后半段：让用户知道完整解读还有什么
+                // 锁住的后半段：让用户知道完整解读还有什么（「今天的一件事」下一步就送）
                 VStack(spacing: 10) {
                     lockedRow(icon: "text.magnifyingglass",
                               text: AppState.tr("ob_preview_locked_reflection"))
-                    lockedRow(icon: "arrow.turn.down.right",
-                              text: AppState.tr("ob_preview_locked_way"))
                     lockedRow(icon: "bubble.left.and.text.bubble.right",
                               text: AppState.tr("ob_preview_locked_followup"))
                 }
@@ -292,14 +306,239 @@ struct OnboardingView: View {
         )
     }
 
-    // MARK: - Page 4: Paywall
+    // MARK: - Page 4: 今天的一件事（第一个真实动作 + 第一张纪念卡）
+
+    private var oneThingPage: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 22) {
+                VStack(alignment: .leading, spacing: 8) {
+                    Text(AppState.tr("ob_onething_eyebrow"))
+                        .eyebrowStyle()
+                    Text(AppState.tr("ob_onething_title"))
+                        .font(DS.display(27, weight: .bold, relativeTo: .title2))
+                        .foregroundColor(ink)
+                        .fixedSize(horizontal: false, vertical: true)
+                    Text(AppState.tr("ob_onething_sub"))
+                        .font(.subheadline)
+                        .foregroundColor(muted)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+
+                // 从刚才那一卦落下来的「今天的一件事」
+                HStack(alignment: .top, spacing: 12) {
+                    Image(systemName: "checkmark.seal")
+                        .font(.title3)
+                        .foregroundColor(DS.cinnabar)
+                    Text(oneThingText)
+                        .font(DS.verse(19, relativeTo: .body))
+                        .foregroundColor(ink)
+                        .lineSpacing(5)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                .padding(16)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .background(
+                    RoundedRectangle(cornerRadius: DS.Radius.card)
+                        .fill(DS.paperHi)
+                )
+                .overlay(
+                    RoundedRectangle(cornerRadius: DS.Radius.card)
+                        .stroke(DS.bronze.opacity(0.18), lineWidth: 1)
+                )
+
+                if oneThingDone {
+                    VStack(spacing: 14) {
+                        if let card = unlockedCard {
+                            Text(AppState.tr("card_unlock_title"))
+                                .font(.footnote)
+                                .foregroundColor(DS.bronzeDeep)
+                            CardFaceView(card: card, isChinese: appState.language == .chinese)
+                                .frame(width: 150)
+                        }
+                        Text(AppState.tr("ob_onething_done_note"))
+                            .font(.footnote)
+                            .foregroundColor(muted)
+                            .multilineTextAlignment(.center)
+                    }
+                    .frame(maxWidth: .infinity)
+                    .padding(.top, 4)
+                } else {
+                    TextField(AppState.tr("ob_onething_reflect_placeholder"),
+                              text: $oneThingReflection, axis: .vertical)
+                        .lineLimit(2...4)
+                        .padding(12)
+                        .background(
+                            RoundedRectangle(cornerRadius: DS.Radius.small)
+                                .fill(DS.paperHi)
+                        )
+                        .overlay(
+                            RoundedRectangle(cornerRadius: DS.Radius.small)
+                                .stroke(DS.bronze.opacity(0.25), lineWidth: 1)
+                        )
+                }
+            }
+            .padding(.horizontal, 28)
+            .padding(.top, 40)
+            .padding(.bottom, 24)
+        }
+    }
+
+    private var oneThingText: String {
+        let fromAPI = (preview?.way_forward ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+        if !fromAPI.isEmpty { return fromAPI }
+        let scenario = selectedIntent ?? .business_decision
+        return Self.fallbackWay(for: scenario, isEnglish: appState.language == .english)
+    }
+
+    private func performOneThingDone() {
+        let scenario = selectedIntent ?? .business_decision
+        let passage = preview?.passage ?? ""
+        let way = oneThingText
+        let typed = oneThingReflection.trimmingCharacters(in: .whitespacesAndNewlines)
+        let reflection = typed.isEmpty
+            ? String(format: AppState.tr("ob_onething_default_reflection"), way)
+            : typed
+
+        OnboardingContinuity.markOneThingDone(
+            passage: passage,
+            oneThing: way,
+            reflection: reflection,
+            intent: scenario.apiValue
+        )
+        unlockedCard = CommemorativeCardSeries.grantRandomUnownedCard(targetCount: 1)
+        if let card = unlockedCard {
+            Analytics.cardUnlocked(number: card.number)
+        }
+        Analytics.onboardingOneThingDone(intent: scenario.apiValue)
+        UIImpactFeedbackGenerator(style: .medium).impactOccurred()
+        withAnimation { oneThingDone = true }
+        // 已登录（老用户重装）→ 立即同步成真实打卡；未登录则等登录后补
+        Task { await OnboardingContinuity.syncPendingCheckin() }
+    }
+
+    // MARK: - Page 5: Paywall
 
     private var paywallPage: some View {
         PaywallView(
             context: .seekResult,
-            onClose: { finish() },
+            onClose: {
+                // isPro 翻 true 也走这里（购买成功）→ 已付费就直接收尾；
+                // 手动关闭 → 先去第 6 屏把「明天的提醒」设好。
+                if subscriptionManager.isPro {
+                    finish()
+                } else {
+                    withAnimation { page = 5 }
+                }
+            },
             onStartTrial: { finish() }
         )
+    }
+
+    // MARK: - Page 6: 提醒设置（付费墙关闭后的承诺装置）
+
+    private var reminderPage: some View {
+        VStack(alignment: .leading, spacing: 22) {
+            Spacer(minLength: 12)
+
+            VStack(alignment: .leading, spacing: 8) {
+                Text(AppState.tr("ob_reminder_eyebrow"))
+                    .eyebrowStyle()
+                Text(AppState.tr("ob_reminder_title"))
+                    .font(DS.display(27, weight: .bold, relativeTo: .title2))
+                    .foregroundColor(ink)
+                    .fixedSize(horizontal: false, vertical: true)
+                Text(AppState.tr("ob_reminder_sub"))
+                    .font(.subheadline)
+                    .foregroundColor(muted)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+
+            VStack(spacing: 12) {
+                ForEach(ReminderWindow.allCases, id: \.self) { window in
+                    reminderRow(window)
+                }
+            }
+
+            Spacer(minLength: 12)
+
+            primaryButton(title: AppState.tr("ob_reminder_enable"),
+                          enabled: !isEnablingReminder) {
+                enableReminder()
+            }
+
+            Button {
+                Analytics.track("reminder_set", ["window": "skipped"])
+                finish()
+            } label: {
+                Text(AppState.tr("ob_reminder_not_now"))
+                    .font(.footnote)
+                    .foregroundColor(muted)
+                    .frame(maxWidth: .infinity)
+                    .padding(.vertical, 8)
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .disabled(isEnablingReminder)
+        }
+        .padding(.horizontal, 28)
+        .padding(.top, 44)
+        .padding(.bottom, 30)
+    }
+
+    private func reminderRow(_ window: ReminderWindow) -> some View {
+        let isSelected = selectedReminderWindow == window
+        return Button {
+            UISelectionFeedbackGenerator().selectionChanged()
+            withAnimation(.easeInOut(duration: 0.15)) { selectedReminderWindow = window }
+        } label: {
+            HStack(spacing: 14) {
+                Image(systemName: window == .morning ? "sunrise" : "moon.stars")
+                    .font(.title3)
+                    .foregroundColor(isSelected ? DS.paperHi : DS.bronze)
+                    .frame(width: 30)
+                VStack(alignment: .leading, spacing: 3) {
+                    Text(AppState.tr(window.labelKey))
+                        .font(.body)
+                        .fontWeight(isSelected ? .semibold : .regular)
+                        .foregroundColor(isSelected ? DS.paperHi : ink)
+                    Text(AppState.tr(window == .morning ? "ob_reminder_morning_detail" : "ob_reminder_evening_detail"))
+                        .font(.footnote)
+                        .foregroundColor(isSelected ? DS.paperHi.opacity(0.75) : muted)
+                }
+                Spacer()
+                if isSelected {
+                    Image(systemName: "checkmark.circle.fill")
+                        .foregroundColor(DS.paperHi)
+                }
+            }
+            .padding(.horizontal, 16)
+            .padding(.vertical, 14)
+            .background(
+                RoundedRectangle(cornerRadius: DS.Radius.small)
+                    .fill(isSelected ? DS.ink : DS.paperHi)
+            )
+            .overlay(
+                RoundedRectangle(cornerRadius: DS.Radius.small)
+                    .stroke(isSelected ? Color.clear : DS.bronze.opacity(0.25), lineWidth: 1)
+            )
+        }
+        .buttonStyle(.plain)
+    }
+
+    private func enableReminder() {
+        guard !isEnablingReminder else { return }
+        isEnablingReminder = true
+        let window = selectedReminderWindow
+        UserDefaults.standard.set(window.rawValue, forKey: NotificationService.reminderWindowKey)
+        Analytics.track("reminder_set", ["window": window.rawValue])
+        Task {
+            _ = await NotificationService.shared.requestPermissionAsync()
+            await NotificationService.shared.scheduleDailyVerse()
+            await MainActor.run {
+                isEnablingReminder = false
+                finish()
+            }
+        }
     }
 
     // MARK: - Preview loading
@@ -327,6 +566,7 @@ struct OnboardingView: View {
                 await MainActor.run {
                     preview = response
                     isLoadingPreview = false
+                    Analytics.onboardingPreview(ok: true, intent: scenario.apiValue)
                 }
             } catch {
                 await MainActor.run {
@@ -334,23 +574,61 @@ struct OnboardingView: View {
                     preview = Self.fallbackReading(for: scenario, isEnglish: language == "en")
                     previewFailed = preview == nil
                     isLoadingPreview = false
+                    Analytics.onboardingPreview(ok: false, intent: scenario.apiValue)
                 }
             }
         }
     }
 
+    // MARK: - Labels / fallbacks
+
+    /// 症状语言标签（对齐网站 /library/problems 的写法）。
+    private static func symptomLabel(for scenario: ScenarioType) -> String {
+        AppState.tr("ob_intent_\(scenario.apiValue)")
+    }
+
+    private static func categoryLabel(for scenario: ScenarioType) -> String {
+        AppState.tr("ob_intent_cat_\(scenario.apiValue)")
+    }
+
+    /// 症状口吻的第一人称提问（喂给 LLM 的 preview question）。
     private static func previewQuestion(for scenario: ScenarioType) -> String {
         switch scenario {
         case .business_decision:
-            return "I keep going back and forth on one business decision and I can't commit."
+            return "Every option looks right and none of them do. I keep going back and forth on one decision and I can't commit."
         case .leadership:
-            return "My team is drifting and I can't tell whether to push harder or step back."
+            return "My team isn't moving. The harder I push, the more they drift, and I can't tell whether to push harder or step back."
         case .career:
-            return "I want to move forward in my career, but I'm afraid of losing what I already have."
+            return "Every morning the first thought is wanting to call in sick. I want to change something, but I'm afraid of losing what I already have."
         case .personal:
-            return "Something in my personal life has been weighing on me for weeks."
+            return "I lie in bed for three hours and my mind is still in a meeting. Something has been weighing on me for weeks."
         case .conflict:
-            return "Someone close to me and I are stuck in a conflict, and neither of us will move."
+            return "I've explained it three times and they still don't believe me. Neither of us will move."
+        }
+    }
+
+    private static func fallbackWay(for scenario: ScenarioType, isEnglish: Bool) -> String {
+        switch scenario {
+        case .business_decision:
+            return isEnglish
+                ? "Today, write down one clear stopping condition for this decision — a date or an amount — and let it decide for you."
+                : "今天只做一件事：给这个决定写下一个明确的「到此为止」的条件（一个日期或一个数目），然后按它办。"
+        case .leadership:
+            return isEnglish
+                ? "Find one person on your team today. Tell them nothing — just ask: where are you stuck?"
+                : "今天找团队里一个人，先不给建议，只问一句：「你现在卡在哪？」"
+        case .career:
+            return isEnglish
+                ? "Before you stop working today, spend ten minutes updating your resume or sending one application you're curious about."
+                : "今天下班前，花十分钟更新简历，或投递一个你有点心动的岗位。"
+        case .personal:
+            return isEnglish
+                ? "Tonight before sleep, write the thing that's weighing on you down in one sentence. Close the notebook. Deal with it tomorrow."
+                : "今晚睡前，把压着你的那件事写下来一句话。写完合上，明天再说。"
+        case .conflict:
+            return isEnglish
+                ? "Today, don't explain your side again. Ask them one question: what matters most to you in this?"
+                : "今天先不再解释自己，只问对方一句：「这件事里，你最在意的是什么？」"
         }
     }
 
@@ -388,7 +666,7 @@ struct OnboardingView: View {
             passage: isEnglish ? pair.en : pair.zh,
             wisdom: isEnglish ? pair.wisdomEn : pair.wisdomZh,
             reflection: "",
-            way_forward: ""
+            way_forward: fallbackWay(for: scenario, isEnglish: isEnglish)
         )
     }
 
@@ -396,7 +674,7 @@ struct OnboardingView: View {
 
     private var pageIndicator: some View {
         HStack(spacing: 8) {
-            ForEach(0..<3, id: \.self) { i in
+            ForEach(0..<4, id: \.self) { i in
                 RoundedRectangle(cornerRadius: 1)
                     .fill(i == page ? DS.cinnabar : DS.ink.opacity(0.15))
                     .frame(width: i == page ? 18 : 6, height: 4)
@@ -418,9 +696,21 @@ struct OnboardingView: View {
                 }
                 withAnimation { page = 2 }
             }
-        } else {
-            primaryButton(title: AppState.tr("Continue")) {
+        } else if page == 2 {
+            primaryButton(title: AppState.tr("ob_preview_cta"),
+                          enabled: preview != nil && !isLoadingPreview) {
                 withAnimation { page = 3 }
+            }
+        } else {
+            // page == 3：今天的一件事
+            if oneThingDone {
+                primaryButton(title: AppState.tr("Continue")) {
+                    withAnimation { page = 4 }
+                }
+            } else {
+                primaryButton(title: AppState.tr("ob_onething_do")) {
+                    performOneThingDone()
+                }
             }
         }
     }
@@ -475,10 +765,18 @@ struct OnboardingView: View {
                     .font(.title3)
                     .foregroundColor(isSelected ? DS.paperHi : DS.bronze)
                     .frame(width: 30)
-                Text(AppState.tr(scenario.rawValue))
-                    .font(.body)
-                    .fontWeight(isSelected ? .semibold : .regular)
-                    .foregroundColor(isSelected ? DS.paperHi : ink)
+                VStack(alignment: .leading, spacing: 3) {
+                    // 症状原话为主标题 — 用户先认出「这就是我」
+                    Text(Self.symptomLabel(for: scenario))
+                        .font(.body)
+                        .fontWeight(isSelected ? .semibold : .regular)
+                        .foregroundColor(isSelected ? DS.paperHi : ink)
+                        .multilineTextAlignment(.leading)
+                        .fixedSize(horizontal: false, vertical: true)
+                    Text(Self.categoryLabel(for: scenario))
+                        .font(.caption)
+                        .foregroundColor(isSelected ? DS.paperHi.opacity(0.65) : muted)
+                }
                 Spacer()
                 if isSelected {
                     Image(systemName: "checkmark.circle.fill")
@@ -500,10 +798,14 @@ struct OnboardingView: View {
     }
 
     private func finish() {
+        Analytics.onboardingComplete(intent: appState.userIntent ?? "")
+        OnboardingContinuity.markCompleted()
         appState.hasSeenOnboarding = true
         // 新用户第一屏落在 Practice（今日经文 + 打卡），而不是 AI 求问页：
         // 习惯养成从「今天读一句、记一笔」起步，先读经文再看别的。
         appState.selectedTab = 3
+        // 把刚选好的提醒时段 / D1 延续内容写进已排程的每日推送
+        Task { await NotificationService.shared.scheduleDailyVerse() }
         dismiss()
     }
 }

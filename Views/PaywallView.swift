@@ -288,6 +288,7 @@ struct PaywallView: View {
             .toolbar {
                 ToolbarItem(placement: .topBarTrailing) {
                     Button(AppState.tr("Close")) {
+                        Analytics.paywallDismiss(context: context)
                         // 引导内嵌时交给引导收尾（先写 hasSeenOnboarding 再落 tab）
                         if let onClose { onClose() } else { dismiss() }
                     }

@@ -57,6 +57,10 @@ struct TaoMindApp: App {
                     await NotificationService.shared.scheduleDailyVerse()
                     // Schedule the habit loop (断签预警 / 召回 / 里程碑)
                     await NotificationService.shared.scheduleHabitNotifications()
+                    // 走过新引导后第 1 / 3 / 7 天回来 → d1_open / d3_open / d7_open
+                    OnboardingContinuity.trackReturnIfNeeded()
+                    // 冷启动时若已登录，把引导里做过的第一步补成真实打卡
+                    await OnboardingContinuity.syncPendingCheckin()
                 }
                 .task {
                     // Refresh subscription status on every cold launch

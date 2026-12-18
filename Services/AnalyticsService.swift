@@ -22,4 +22,18 @@ enum Analytics {
     /// 打卡完成：带当前连击数，用来算 D1/D3 留存曲线。
     static func checkinCompleted(streak: Int) { track("checkin_completed", ["streak": "\(streak)"]) }
     static func collectionOpened() { track("collection_opened") }
+
+    // MARK: - 首启漏斗（2026-12-18 加：分层转化率逐级可见）
+
+    static func onboardingStep(_ step: Int) { track("ob_step", ["step": "\(step)"]) }
+    static func onboardingPreview(ok: Bool, intent: String) {
+        track(ok ? "ob_preview_ok" : "ob_preview_fail", ["intent": intent])
+    }
+    static func onboardingOneThingDone(intent: String) { track("ob_one_thing_done", ["intent": intent]) }
+    static func onboardingComplete(intent: String) { track("ob_complete", ["intent": intent]) }
+    static func paywallDismiss(context: PaywallContext) {
+        track("paywall_dismiss", ["context": String(describing: context)])
+    }
+    /// 用户第一次真正完成打卡（含引导里补同步的那一次）。
+    static func firstCheckin(intent: String) { track("first_checkin", ["intent": intent]) }
 }

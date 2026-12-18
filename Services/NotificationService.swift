@@ -52,6 +52,10 @@ final class NotificationService: NSObject, ObservableObject {
 
     /// Request notification permission (called once at launch)
     func requestPermission() {
+        requestPermission { _ in }
+    }
+
+    func requestPermission(completion: @escaping @Sendable (Bool) -> Void) {
         UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound, .badge]) { granted, error in
             if granted {
                 print("[Notifications] Permission granted ✅")
@@ -59,6 +63,16 @@ final class NotificationService: NSObject, ObservableObject {
                 print("[Notifications] Permission denied: \(error.localizedDescription)")
             } else {
                 print("[Notifications] Permission denied by user")
+            }
+            DispatchQueue.main.async { completion(granted) }
+        }
+    }
+
+    /// await 版本：引导末尾的提醒设置页需要等授权结果再继续。
+    func requestPermissionAsync() async -> Bool {
+        await withCheckedContinuation { continuation in
+            requestPermission { granted in
+                continuation.resume(returning: granted)
             }
         }
     }
@@ -70,15 +84,22 @@ final class NotificationService: NSObject, ObservableObject {
         // Cancel any existing pending notification first
         cancelScheduled()
 
-        // build 50: 若已签到 + (Pro 或 trial) 且当日已有 cache → 用个性化 verse 推,
-        // 否则走老 fixed verse(不阻塞 8am 推送)。
-        let verse = await fetchTodaysVerseForNotification()
-
         // Build notification content
         let content = UNMutableNotificationContent()
-        content.title = AppState.tr("☯ Daily Wisdom")
-        content.subtitle = "\(verse.source) · \(verse.localizedChapter)"
-        content.body = verse.localizedVerse
+        // D1 延续（2026-12-18）：当天刚在引导里做完「今天的一件事」→ 明早推送
+        // 接上同一件事，而不是换一条无关经文。次日启动后会自然回落到普通经文。
+        if let oneThing = OnboardingContinuity.tomorrowNotificationBody() {
+            content.title = AppState.tr("notif_d1_title")
+            content.subtitle = AppState.tr("notif_d1_subtitle")
+            content.body = oneThing
+        } else {
+            // build 50: 若已签到 + (Pro 或 trial) 且当日已有 cache → 用个性化 verse 推,
+            // 否则走老 fixed verse(不阻塞 8am 推送)。
+            let verse = await fetchTodaysVerseForNotification()
+            content.title = AppState.tr("☯ Daily Wisdom")
+            content.subtitle = "\(verse.source) · \(verse.localizedChapter)"
+            content.body = verse.localizedVerse
+        }
         content.sound = .default
         content.userInfo = ["deeplink": Self.practiceDeepLink]
 

@@ -60,12 +60,17 @@ struct PracticeView: View {
         .task {
             checkWidgetInstalled()
             if authService.isSignedIn {
+                await OnboardingContinuity.syncPendingCheckin()
                 await loadStatus()
             }
         }
         .onChange(of: authService.isSignedIn) { signedIn in
             if signedIn {
-                Task { await loadStatus() }
+                Task {
+                    // 引导里做过的「今天的一件事」→ 登录后补成真实打卡，再刷新连击
+                    await OnboardingContinuity.syncPendingCheckin()
+                    await loadStatus()
+                }
             }
         }
         // 首次打卡完成 → 要一次通知权限（只一次，拒绝后不再骚扰）
@@ -165,6 +170,25 @@ struct PracticeView: View {
                     .foregroundColor(.secondary)
                     .multilineTextAlignment(.center)
                     .padding(.horizontal, 32)
+
+                // 引导里已点过「我做到了」但还没登录：把这一步亮出来，登录即同步
+                if OnboardingContinuity.hasDoneOneThingToday {
+                    HStack(spacing: 10) {
+                        Image(systemName: "checkmark.seal.fill")
+                            .foregroundColor(DS.bronzeDeep)
+                        Text(AppState.tr("ob_pending_banner"))
+                            .font(.footnote)
+                            .foregroundColor(DS.ink)
+                            .fixedSize(horizontal: false, vertical: true)
+                        Spacer(minLength: 0)
+                    }
+                    .padding(12)
+                    .background(
+                        RoundedRectangle(cornerRadius: DS.Radius.small)
+                            .fill(DS.bronze.opacity(0.10))
+                    )
+                    .padding(.horizontal, 20)
+                }
 
                 // 未登录也能读今日经文：每日习惯的第一步不该被登录墙挡住。
                 // 登录只负责「记录」——积累连续天数、跨设备同步、解锁师父指点。
@@ -1343,6 +1367,8 @@ struct PracticeView: View {
                 await MainActor.run {
                     // 留存埋点：没有这条就算不出 D1/D3 曲线，任何留存改动都无从判断
                     Analytics.checkinCompleted(streak: result.streak.currentStreak)
+                    // 首次打卡单独记一条（换算首日→首次打卡的转化）
+                    OnboardingContinuity.markFirstCheckinIfNeeded(intent: appState.userIntent ?? "")
                     status = CheckinListResponse(checkins: status?.checkins ?? [], today: result.checkin, streak: result.streak, backfill: status?.backfill)
                     reflection = ""
                     isEditingToday = false
