@@ -285,3 +285,8 @@
 "ob_d1_card_title" = "Yesterday's one thing";
 "The Passage" = "The Passage";
 "The Wisdom" = "The Wisdom";
+
+/* ===== 通知被拒提示（2026-12-18）===== */
+"notif_denied_title" = "Notifications are off";
+"notif_denied_body" = "Your system currently blocks TaoMind notifications. Turn them on in Settings so we can greet you in the morning or evening.";
+"notif_denied_open_settings" = "Open Settings";

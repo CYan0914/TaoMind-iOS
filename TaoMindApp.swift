@@ -6,6 +6,7 @@ import UserNotifications
 struct TaoMindApp: App {
     @Environment(\.scenePhase) private var scenePhase
     @StateObject private var appState = AppState()
+    @StateObject private var authService = AuthService.shared
     @State private var dailyVerse: DailyVerse?
 
     /// Backend API base URL (Tencent Cloud, via Caddy HTTPS)
@@ -85,9 +86,21 @@ struct TaoMindApp: App {
                     if phase == .active {
                         // 回到前台时重排习惯通知（打卡状态可能已变）
                         Task { await NotificationService.shared.scheduleHabitNotifications() }
-                        // 登录后重试从 deep link 暂存的邀请码
+                        // 已登录时补同步引导里留下的待同步打卡
                         if AuthService.shared.isSignedIn {
-                            Task { await ReferralService.shared.tryPendingRedeem() }
+                            Task {
+                                await OnboardingContinuity.syncPendingCheckin()
+                                await ReferralService.shared.tryPendingRedeem()
+                            }
+                        }
+                    }
+                }
+                // 登录完成（无论从哪个页面）→ 立刻同步引导第一步 + 重试邀请码
+                .onChange(of: authService.isSignedIn) { signedIn in
+                    if signedIn {
+                        Task {
+                            await OnboardingContinuity.syncPendingCheckin()
+                            await ReferralService.shared.tryPendingRedeem()
                         }
                     }
                 }

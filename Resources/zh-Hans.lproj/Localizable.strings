@@ -411,3 +411,8 @@
 "ob_d1_card_title" = "昨天那件事";
 "The Passage" = "经文";
 "The Wisdom" = "老子怎么说";
+
+/* ===== 通知被拒提示（2026-12-18）===== */
+"notif_denied_title" = "通知还没开启";
+"notif_denied_body" = "系统目前不允许 TaoMind 发送通知。到「设置」打开通知，我们才能在早上或晚上问候你。";
+"notif_denied_open_settings" = "去设置";

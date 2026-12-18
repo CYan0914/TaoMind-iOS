@@ -1,4 +1,5 @@
 import SwiftUI
+import UIKit
 
 // MARK: - Onboarding（首启 6 屏：价值预告 → 生活困惑(症状语言) → 首次解读 → 今天的一件事 → 付费墙 → 提醒设置）
 //
@@ -37,6 +38,7 @@ struct OnboardingView: View {
     // 第 6 屏：提醒设置
     @State private var selectedReminderWindow: ReminderWindow = .morning
     @State private var isEnablingReminder = false
+    @State private var showNotifDeniedAlert = false
 
     private let ink = DS.ink
     private let paper = DS.paper
@@ -79,6 +81,17 @@ struct OnboardingView: View {
             Analytics.onboardingStep(newPage)
             // 进到第 3 屏才请求，避免首次启动就打一次没人看的 LLM
             if newPage == 2 { loadPreviewIfNeeded() }
+        }
+        .alert(AppState.tr("notif_denied_title"), isPresented: $showNotifDeniedAlert) {
+            Button(AppState.tr("notif_denied_open_settings")) {
+                if let url = URL(string: UIApplication.openSettingsURLString) {
+                    UIApplication.shared.open(url)
+                }
+                finish()
+            }
+            Button(AppState.tr("ob_reminder_not_now"), role: .cancel) { finish() }
+        } message: {
+            Text(AppState.tr("notif_denied_body"))
         }
     }
 
@@ -530,9 +543,19 @@ struct OnboardingView: View {
         isEnablingReminder = true
         let window = selectedReminderWindow
         UserDefaults.standard.set(window.rawValue, forKey: NotificationService.reminderWindowKey)
-        Analytics.track("reminder_set", ["window": window.rawValue])
         Task {
-            _ = await NotificationService.shared.requestPermissionAsync()
+            let granted = await NotificationService.shared.requestPermissionAsync()
+            Analytics.track("reminder_set", [
+                "window": window.rawValue,
+                "granted": granted ? "1" : "0"
+            ])
+            guard granted else {
+                await MainActor.run {
+                    isEnablingReminder = false
+                    showNotifDeniedAlert = true
+                }
+                return
+            }
             await NotificationService.shared.scheduleDailyVerse()
             await MainActor.run {
                 isEnablingReminder = false
