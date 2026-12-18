@@ -77,7 +77,12 @@ struct PracticeView: View {
         .onChange(of: status?.streak.todayDone) { done in
             guard done == true, !promptedNotificationsAfterCheckin else { return }
             promptedNotificationsAfterCheckin = true
-            NotificationService.shared.requestPermission()
+            NotificationService.shared.requestPermission { granted in
+                // 拿到权限立刻按当前时段排程一次，别等下次冷启动
+                if granted {
+                    Task { await NotificationService.shared.scheduleDailyVerse() }
+                }
+            }
         }
         // build 50: 登录后 / 升级 Pro / 切换心情 → 重评估个性化 verse
         .onChange(of: subscriptionManager.isPro) { _ in
@@ -171,6 +176,9 @@ struct PracticeView: View {
                     .multilineTextAlignment(.center)
                     .padding(.horizontal, 32)
 
+                // D1 延续：昨天在引导里定下的「今天的一件事」，今天打开继续看到
+                yesterdayOneThingCard
+
                 // 引导里已点过「我做到了」但还没登录：把这一步亮出来，登录即同步
                 if OnboardingContinuity.hasDoneOneThingToday {
                     HStack(spacing: 10) {
@@ -247,11 +255,42 @@ struct PracticeView: View {
         .readableColumn(max: 560)
     }
 
+    /// 昨天的「今天的一件事」（引导 D1 延续）。今天已打卡则自动隐藏。
+    @ViewBuilder
+    private var yesterdayOneThingCard: some View {
+        if let line = OnboardingContinuity.yesterdayOneThing,
+           !(authService.isSignedIn && (status?.streak.todayDone ?? false)) {
+            VStack(alignment: .leading, spacing: 8) {
+                Text(AppState.tr("ob_d1_card_title"))
+                    .eyebrowStyle()
+                Text(line)
+                    .font(DS.verse(17, relativeTo: .body))
+                    .foregroundColor(DS.ink)
+                    .lineSpacing(4)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            .padding(14)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(
+                RoundedRectangle(cornerRadius: DS.Radius.card)
+                    .fill(DS.bronze.opacity(0.08))
+            )
+            .overlay(
+                RoundedRectangle(cornerRadius: DS.Radius.card)
+                    .stroke(DS.bronze.opacity(0.2), lineWidth: 1)
+            )
+            .padding(.horizontal, 20)
+        }
+    }
+
     // MARK: - Signed in content
 
     private var practiceContent: some View {
         ScrollView {
             VStack(spacing: 20) {
+                // D1 延续：昨天那件事（已打卡后自动隐藏）
+                yesterdayOneThingCard
+
                 // Streak header
                 streakHeader
 

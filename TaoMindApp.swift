@@ -314,7 +314,8 @@ class AppState: ObservableObject {
 
     /// 底部 tab 选中项。提到 AppState 是为了让 SeekWisdomView 保存日志后能跳到经藏 tab。
     /// 值语义与原来的 @State 完全一致（都是值变才重绘），不增加重绘次数。
-    @Published var selectedTab: Int = 0
+    /// 走过引导的次日启动直接落在 Practice（D1 延续昨天那件事），其余默认求问页。
+    @Published var selectedTab: Int
 
     /// 经藏邀请弹窗显隐。sheet 统一挂 ContentView 顶层，理由见 ContentView 注释。
     @Published var showingLibraryInvite = false
@@ -367,6 +368,7 @@ class AppState: ObservableObject {
         }
         // 当日 mood（跨日清空）
         self.todaysMood = UserDefaults.standard.string(forKey: "todaysMood").flatMap(Mood.init(rawValue:))
+        self.selectedTab = OnboardingContinuity.shouldOpenPracticeOnLaunch ? 3 : 0
     }
 
     /// 根据当前语言翻译字符串（键 = 英文原文，表 = Localizable.strings）

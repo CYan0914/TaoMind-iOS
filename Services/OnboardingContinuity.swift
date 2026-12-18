@@ -67,6 +67,23 @@ enum OnboardingContinuity {
         return line.count > 120 ? String(line.prefix(118)) + "…" : line
     }
 
+    /// 昨天完成过「一件事」→ 今天首页（Practice）顶部继续展示同一件事。
+    static var yesterdayOneThing: String? {
+        guard let s = d.string(forKey: firstActionDateKey),
+              let date = dayFormatter.date(from: s),
+              Calendar.current.isDateInYesterday(date) else { return nil }
+        let line = (d.string(forKey: oneThingKey) ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+        return line.isEmpty ? nil : line
+    }
+
+    /// 走过引导的次日冷启动 → 直接落在 Practice（延续昨天那件事），而不是求问页。
+    static var shouldOpenPracticeOnLaunch: Bool {
+        if yesterdayOneThing != nil { return true }
+        guard let s = d.string(forKey: completedDateKey),
+              let date = dayFormatter.date(from: s) else { return false }
+        return Calendar.current.isDateInYesterday(date)
+    }
+
     /// 引导结束日距今第几天（0 = 当天）。没走过新引导返回 nil。
     static func daysSinceCompletion() -> Int? {
         guard let s = d.string(forKey: completedDateKey),
