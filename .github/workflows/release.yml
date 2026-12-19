@@ -139,29 +139,35 @@ jobs:
           #   - 购买失败不再静默，给出可执行提示
           #   - 小字加深、恢复购买/条款链接点击区域扩大、文字跟随系统字号
           # 面向终端读者写，不写实现细节
+          # 1.9.7 用户能感知的增量：
+          #   - 首启引导改为完整走一遍每日闭环（第一次解读 → 今天的一件事 → 纪念卡）
+          #   - 引导末尾可选每日提醒时段，次日推送与首页延续昨天那件事
+          #   - 场景选项与 Seek 页说明改为贴近处境的症状语言
+          # 面向终端读者写，不写实现细节
           WHATS_NEW_EN = (
-              "A clearer subscription page\n"
+              "A clearer first day\n"
               "\n"
-              "The annual plan is now selected by default, and the page shows "
-              "only the features that fit why it opened. If a purchase fails, "
-              "the app tells you what happened and how to try again.\n"
+              "TaoMind now walks you through your first reading and gives you "
+              "one small thing to do today. Check it off and your first "
+              "keepsake card unlocks.\n"
               "\n"
-              "Small fixes\n"
+              "Set a daily reminder at the end of setup - morning or evening - "
+              "and the next day picks up where you left off, with yesterday's "
+              "one thing waiting on your home screen.\n"
               "\n"
-              "Darker text where it was hard to read, larger tap areas on "
-              "Restore Purchases and the legal links, and text now follows your "
-              "system font size."
+              "Questions and labels now use plainer language that matches what "
+              "you're actually going through."
           )
           WHATS_NEW_ZH = (
-              "订阅页更清楚\n"
+              "第一天更清楚\n"
               "\n"
-              "默认选中更划算的年付方案，并只显示与你当前处境相关的功能。"
-              "购买失败时会明确说明原因，并告诉你如何重试。\n"
+              "现在第一次解读之后，TaoMind 会直接给你今天就能做的一件事。"
+              "完成它，就能解锁你的第一张纪念卡。\n"
               "\n"
-              "细节修复\n"
+              "设置末尾可以选每日提醒的时段——早上或晚上；第二天打开时，"
+              "首页会接着昨天的「那件事」等你。\n"
               "\n"
-              "加深了原本偏淡的小字，扩大「恢复购买」和条款链接的点击区域，"
-              "文字也会跟随系统字号放大。"
+              "提问选项和提示换成了更贴近你此刻处境的说法。"
           )
           # 推广文本（Promotional Text，170 字符上限）—— 可随时改，不需要送审
           # 上线后想换主打卖点（如节日、新功能）直接改这两条重跑本 workflow 即可
