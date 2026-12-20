@@ -21,6 +21,9 @@ struct OnboardingView: View {
     @EnvironmentObject var subscriptionManager: SubscriptionManager
     @Environment(\.dismiss) private var dismiss
 
+    /// 老用户从设置里「重新查看新手引导」进入：只走一遍界面，不写任何首启状态/埋点/打卡。
+    var isReplay: Bool = false
+
     @State private var page = 0
     @State private var selectedIntent: ScenarioType?
 
@@ -71,14 +74,34 @@ struct OnboardingView: View {
                         .padding(.bottom, 36)
                 }
             }
+
+            if isReplay {
+                VStack {
+                    HStack {
+                        Spacer()
+                        Button { dismiss() } label: {
+                            Image(systemName: "xmark")
+                                .font(.system(size: 14, weight: .semibold))
+                                .foregroundColor(DS.ink)
+                                .frame(width: 36, height: 36)
+                                .background(Circle().fill(DS.paperHi))
+                                .overlay(Circle().stroke(DS.bronze.opacity(0.25), lineWidth: 1))
+                        }
+                        .accessibilityLabel(AppState.tr("Close"))
+                        .padding(.trailing, 20)
+                        .padding(.top, 8)
+                    }
+                    Spacer()
+                }
+            }
         }
         .preferredColorScheme(.light)
         .onAppear {
             selectedReminderWindow = NotificationService.reminderWindow
-            Analytics.onboardingStep(0)
+            if !isReplay { Analytics.onboardingStep(0) }
         }
         .onChange(of: page) { newPage in
-            Analytics.onboardingStep(newPage)
+            if !isReplay { Analytics.onboardingStep(newPage) }
             // 进到第 3 屏才请求，避免首次启动就打一次没人看的 LLM
             if newPage == 2 { loadPreviewIfNeeded() }
         }
@@ -412,6 +435,14 @@ struct OnboardingView: View {
             ? String(format: AppState.tr("ob_onething_default_reflection"), way)
             : typed
 
+        // 老用户回看：只演示纪念卡，不写引导状态、不补打卡、不标记埋点
+        if isReplay {
+            unlockedCard = CommemorativeCardSeries.card(1)
+            UIImpactFeedbackGenerator(style: .medium).impactOccurred()
+            withAnimation { oneThingDone = true }
+            return
+        }
+
         OnboardingContinuity.markOneThingDone(
             passage: passage,
             oneThing: way,
@@ -539,6 +570,10 @@ struct OnboardingView: View {
     }
 
     private func enableReminder() {
+        if isReplay {
+            dismiss()
+            return
+        }
         guard !isEnablingReminder else { return }
         isEnablingReminder = true
         let window = selectedReminderWindow
@@ -589,7 +624,7 @@ struct OnboardingView: View {
                 await MainActor.run {
                     preview = response
                     isLoadingPreview = false
-                    Analytics.onboardingPreview(ok: true, intent: scenario.apiValue)
+                    if !isReplay { Analytics.onboardingPreview(ok: true, intent: scenario.apiValue) }
                 }
             } catch {
                 await MainActor.run {
@@ -597,7 +632,7 @@ struct OnboardingView: View {
                     preview = Self.fallbackReading(for: scenario, isEnglish: language == "en")
                     previewFailed = preview == nil
                     isLoadingPreview = false
-                    Analytics.onboardingPreview(ok: false, intent: scenario.apiValue)
+                    if !isReplay { Analytics.onboardingPreview(ok: false, intent: scenario.apiValue) }
                 }
             }
         }
@@ -821,6 +856,10 @@ struct OnboardingView: View {
     }
 
     private func finish() {
+        if isReplay {
+            dismiss()
+            return
+        }
         Analytics.onboardingComplete(intent: appState.userIntent ?? "")
         OnboardingContinuity.markCompleted()
         appState.hasSeenOnboarding = true

@@ -7,6 +7,8 @@ struct SettingsView: View {
     @EnvironmentObject var subscriptionManager: SubscriptionManager
     @EnvironmentObject var authService: AuthService
     @State private var showReferral = false
+    /// 老用户回看/体验新版首启引导（只演示，不写任何首启状态）
+    @State private var showOnboardingReplay = false
     /// 每日经文推送时段（与 NotificationService.reminderWindow 共用同一个 key）
     @AppStorage(NotificationService.reminderWindowKey) private var reminderWindow = ReminderWindow.morning.rawValue
 
@@ -165,6 +167,22 @@ struct SettingsView: View {
                 }
                 .listRowBackground(DS.paperHi)
 
+                // 老用户入口：重新走一遍新版首启引导（只演示，不改打卡/提醒/首启标记）
+                Button {
+                    showOnboardingReplay = true
+                } label: {
+                    HStack {
+                        Text(AppState.tr("ob_replay_entry"))
+                            .foregroundColor(.primary)
+                        Spacer()
+                        Image(systemName: "arrow.counterclockwise")
+                            .foregroundColor(DS.bronze)
+                            .font(.caption)
+                    }
+                }
+                .buttonStyle(.plain)
+                .listRowBackground(DS.paperHi)
+
                 // 评分入口（兜底：不受 7 天节点规则限制）
                 Button {
                     ReviewPromptService.shared.promptNow()
@@ -239,6 +257,11 @@ struct SettingsView: View {
         }
         .sheet(isPresented: $showReferral) {
             ReferralView()
+        }
+        .fullScreenCover(isPresented: $showOnboardingReplay) {
+            OnboardingView(isReplay: true)
+                .environmentObject(appState)
+                .environmentObject(subscriptionManager)
         }
         .navigationTitle("Settings")
         // .sheet 提到 ContentView 顶层（修 bug 2026-09-02：原此处 + SeekWisdomView 重复 attach
