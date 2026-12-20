@@ -143,6 +143,8 @@ jobs:
           #   - 首启引导改为完整走一遍每日闭环（第一次解读 → 今天的一件事 → 纪念卡）
           #   - 引导末尾可选每日提醒时段，次日推送与首页延续昨天那件事
           #   - 场景选项与 Seek 页说明改为贴近处境的症状语言
+          # 1.9.8 用户能感知的增量：
+          #   - 「设置」里新增「重新查看新手引导」（老用户可回看 1.9.7 的新版 6 屏流程，只演示不改数据）
           # 面向终端读者写，不写实现细节
           WHATS_NEW_EN = (
               "A clearer first day\n"
@@ -156,7 +158,10 @@ jobs:
               "one thing waiting on your home screen.\n"
               "\n"
               "Questions and labels now use plainer language that matches what "
-              "you're actually going through."
+              "you're actually going through.\n"
+              "\n"
+              "Already using TaoMind? You can replay the intro anytime from "
+              "Settings."
           )
           WHATS_NEW_ZH = (
               "第一天更清楚\n"
@@ -167,7 +172,9 @@ jobs:
               "设置末尾可以选每日提醒的时段——早上或晚上；第二天打开时，"
               "首页会接着昨天的「那件事」等你。\n"
               "\n"
-              "提问选项和提示换成了更贴近你此刻处境的说法。"
+              "提问选项和提示换成了更贴近你此刻处境的说法。\n"
+              "\n"
+              "已经在用 TaoMind？现在可以在「设置」里随时重新查看新手引导。"
           )
           # 推广文本（Promotional Text，170 字符上限）—— 可随时改，不需要送审
           # 上线后想换主打卖点（如节日、新功能）直接改这两条重跑本 workflow 即可
